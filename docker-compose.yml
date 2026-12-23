@@ -11,6 +11,8 @@ services:
       ORTHANC__REGISTERED_USERS: '{"orthanc": "orthanc"}'
       ORTHANC__DICOM_WEB__ENABLE: "true"
       ORTHANC__DICOM_WEB__ROOT: "/dicom-web/"
+      # Active le plugin Stone Web Viewer
+      STONE_WEB_VIEWER_PLUGIN_ENABLED: "true"
     volumes:
       - orthanc_data:/var/lib/orthanc/db
     restart: unless-stopped
