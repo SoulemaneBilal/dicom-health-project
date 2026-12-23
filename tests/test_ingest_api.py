@@ -16,11 +16,11 @@ def test_ingest_success_with_anonymization(
 
     with (
         patch(
-            "dicom_health_project.main.upload_instance",
+            "dicom_health_project.api.routes_dicom.upload_instance",
             new=AsyncMock(return_value=fake_orthanc),
         ) as mock_orthanc,
         patch(
-            "dicom_health_project.main.create_imaging_study",
+            "dicom_health_project.api.routes_dicom.create_imaging_study",
             new=AsyncMock(return_value=fake_fhir),
         ) as mock_fhir,
     ):
@@ -46,15 +46,15 @@ def test_ingest_returns_502_when_fhir_fails(
     fake_orthanc = {"ID": "orthanc-123", "Status": "Success"}
 
     with (
-        patch(
-            "dicom_health_project.main.upload_instance",
-            new=AsyncMock(return_value=fake_orthanc),
-        ),
-        patch(
-            "dicom_health_project.main.create_imaging_study",
-            new=AsyncMock(side_effect=httpx.ConnectError("Connection refused")),
-        ),
-    ):
+            patch(
+                "dicom_health_project.api.routes_dicom.upload_instance",
+                new=AsyncMock(return_value=fake_orthanc),
+            ),
+            patch(
+                "dicom_health_project.api.routes_dicom.create_imaging_study",
+                new=AsyncMock(side_effect=httpx.ConnectError("Connection refused")),
+            ),
+        ):
         response = client.post(
             "/dicom/ingest?anonymize=true",
             files={"file": ("ct_small.dcm", sample_dicom_bytes, "application/dicom")},
