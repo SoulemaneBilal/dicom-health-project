@@ -1,6 +1,7 @@
 import httpx
 from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 
+from dicom_health_project.services.inference import analyze_dicom_with_medgemma
 from dicom_health_project.services.anonymizer import anonymize_dicom
 from dicom_health_project.services.dicom_parser import (
     dicom_to_png_bytes,
@@ -177,4 +178,75 @@ async def ingest_dicom_pipeline(
             "fhir_id": fhir_result.get("fhir_id"),
             "location": fhir_result.get("location"),
         },
+    }
+
+@router.post("/ingest")
+async def ingest_dicom_pipeline(
+    file: UploadFile = File(...),
+    anonymize: bool = Query(
+        default=True,
+        description="Anonymize PHI tags before uploading to Orthanc and FHIR",
+    ),
+    patient_ref: str | None = Query(
+        default=None,
+        description="Optional FHIR Patient reference (e.g. Patient/123)",
+    ),
+    run_ai: bool = Query(
+        default=False,
+        description="Run MedGemma analysis on the ingested image",
+    ),
+) -> dict:
+    """Full ingestion pipeline: anonymize -> Orthanc -> HAPI FHIR -> optional MedGemma AI."""
+    try:
+        raw_bytes = await file.read()
+        processed_bytes = anonymize_dicom(raw_bytes) if anonymize else raw_bytes
+        metadata = extract_metadata(processed_bytes)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=400, detail=f"DICOM processing failed: {exc}"
+        ) from exc
+
+    try:
+        orthanc_result = await upload_instance(processed_bytes)
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Orthanc upload failed: {exc}",
+        ) from exc
+
+    imaging_study = map_metadata_to_imaging_study(
+        metadata, patient_fhir_ref=patient_ref
+    )
+    try:
+        fhir_result = await create_imaging_study(imaging_study)
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "error": f"HAPI FHIR publish failed: {exc}",
+                "note": "DICOM instance was uploaded to Orthanc successfully.",
+                "orthanc": orthanc_result,
+            },
+        ) from exc
+
+    ai_result: dict | None = None
+    if run_ai or settings.medgemma_enabled:
+        try:
+            ai_result = await analyze_dicom_with_medgemma(processed_bytes, metadata)
+        except httpx.HTTPError as exc:
+            ai_result = {
+                "error": f"MedGemma inference failed: {exc}",
+                "status": "skipped",
+            }
+
+    return {
+        "status": "ingested",
+        "anonymized": anonymize,
+        "patient_id_used": metadata.get("patient_id"),
+        "orthanc": orthanc_result,
+        "fhir": {
+            "fhir_id": fhir_result.get("fhir_id"),
+            "location": fhir_result.get("location"),
+        },
+        "ai_analysis": ai_result,
     }
