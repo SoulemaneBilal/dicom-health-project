@@ -25,5 +25,5 @@ def anonymize_dicom(dcm_bytes: bytes, pseudo_id: str | None = None) -> bytes:
     ds.PatientID = pseudo_id or f"ANON-{uuid.uuid4().hex[:8].upper()}"
 
     output = io.BytesIO()
-    ds.save_as(output, write_like_original=False)
+    ds.save_as(output, enforce_file_format=True)
     return output.getvalue()
