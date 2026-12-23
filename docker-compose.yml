@@ -15,5 +15,21 @@ services:
       - orthanc_data:/var/lib/orthanc/db
     restart: unless-stopped
 
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dicom_health_api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      # Override localhost so the API reaches Orthanc over the Compose network
+      ORTHANC_URL: "http://orthanc:8042"
+    depends_on:
+      - orthanc
+    restart: unless-stopped
+
 volumes:
   orthanc_data:
