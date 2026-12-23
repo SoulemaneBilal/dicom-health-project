@@ -81,3 +81,47 @@ def map_metadata_to_imaging_study(
         resource["series"] = [series_entry]
 
     return resource
+
+def map_ai_analysis_to_diagnostic_report(
+    ai_analysis: dict[str, Any],
+    metadata: dict[str, Any],
+    imaging_study_ref: str | None = None,
+    patient_fhir_ref: str | None = None,
+) -> dict[str, Any]:
+    """Convert a MedGemma structured analysis into an HL7 FHIR R4 DiagnosticReport."""
+    conclusion_parts = [ai_analysis.get("impression", "").strip()]
+    if ai_analysis.get("disclaimer"):
+        conclusion_parts.append(f"[{ai_analysis['disclaimer']}]")
+
+    report: dict[str, Any] = {
+        "resourceType": "DiagnosticReport",
+        "status": "preliminary",  # AI output must stay preliminary until clinician review
+        "category": [
+            {
+                "coding": [
+                    {
+                        "system": "[http://terminology.hl7.org/CodeSystem/v2-0074](http://terminology.hl7.org/CodeSystem/v2-0074)",
+                        "code": "RAD",
+                        "display": "Radiology",
+                    }
+                ]
+            }
+        ],
+        "code": {
+            "text": f"AI-assisted Radiology Analysis ({metadata.get('modality', 'IMG')})",
+        },
+        "conclusion": " ".join(p for p in conclusion_parts if p),
+    }
+
+    if patient_fhir_ref:
+        report["subject"] = {"reference": patient_fhir_ref}
+    elif metadata.get("patient_id"):
+        report["subject"] = {
+            "type": "Patient",
+            "identifier": {"value": metadata["patient_id"]},
+        }
+
+    if imaging_study_ref:
+        report["imagingStudy"] = [{"reference": imaging_study_ref}]
+
+    return report

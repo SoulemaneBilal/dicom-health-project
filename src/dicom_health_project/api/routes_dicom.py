@@ -3,13 +3,18 @@ from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 
 from dicom_health_project.services.inference import analyze_dicom_with_medgemma
 from dicom_health_project.services.anonymizer import anonymize_dicom
+
 from dicom_health_project.services.dicom_parser import (
     dicom_to_png_bytes,
     extract_metadata,
 )
+from dicom_health_project.services.fhir_mapper import (
+    map_ai_analysis_to_diagnostic_report,
+    map_metadata_to_imaging_study,
+)
+
 from dicom_health_project.services.fhir_client import create_imaging_study
-from dicom_health_project.services.fhir_mapper import map_metadata_to_imaging_study
-from dicom_health_project.services.orthanc_client import upload_instance
+from dicom_health_project.services.orthanc_client import settings, upload_instance
 
 router = APIRouter(prefix="/dicom", tags=["DICOM"])
 
@@ -250,3 +255,40 @@ async def ingest_dicom_pipeline(
         },
         "ai_analysis": ai_result,
     }
+
+@router.post("/analyze")
+async def analyze_dicom(
+    file: UploadFile = File(...),
+    prompt: str | None = Query(
+        default=None,
+        description="Optional custom prompt to send to MedGemma",
+    ),
+    patient_ref: str | None = Query(
+        default=None,
+        description="Optional FHIR Patient reference (e.g. Patient/123)",
+    ),
+) -> dict:
+    """Analyze a DICOM image with MedGemma and return both structured output and FHIR DiagnosticReport."""
+    try:
+        content = await file.read()
+        metadata = extract_metadata(content)
+        ai_result = await analyze_dicom_with_medgemma(
+            content, metadata, custom_prompt=prompt
+        )
+        diagnostic_report = map_ai_analysis_to_diagnostic_report(
+            ai_result, metadata, patient_fhir_ref=patient_ref
+        )
+        return {
+            "metadata": metadata,
+            "ai_analysis": ai_result,
+            "fhir_diagnostic_report": diagnostic_report,
+        }
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502, detail=f"MedGemma endpoint error: {exc}"
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=400, detail=f"DICOM analysis failed: {exc}"
+        ) from exc
+
