@@ -1,0 +1,31 @@
+[project]
+name = "dicom-health-project"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "soulemane bilali", email = "soulemanebilal74@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.168.4",
+    "httpx>=0.29.0",
+    "numpy>=2.5.5",
+    "pillow>=13.0.0",
+    "pydantic-settings>=2.16.4",
+    "pydicom>=3.0.2",
+    "python-multipart>=0.0.37",
+    "uvicorn>=0.58.0",
+]
+
+[project.scripts]
+dicom-health-project = "dicom_health_project:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

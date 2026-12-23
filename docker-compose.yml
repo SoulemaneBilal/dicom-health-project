@@ -1,0 +1,19 @@
+services:
+  orthanc:
+    image: orthancteam/orthanc:latest
+    container_name: dicom_orthanc
+    ports:
+      - "4242:4242" # Port DICOM (C-STORE, C-FIND, etc.)
+      - "8042:8042" # Interface Web & API REST / DICOMweb
+    environment:
+      ORTHANC__NAME: "Nova DICOM Server"
+      ORTHANC__AUTHENTICATION_ENABLED: "true"
+      ORTHANC__REGISTERED_USERS: '{"orthanc": "orthanc"}'
+      ORTHANC__DICOM_WEB__ENABLE: "true"
+      ORTHANC__DICOM_WEB__ROOT: "/dicom-web/"
+    volumes:
+      - orthanc_data:/var/lib/orthanc/db
+    restart: unless-stopped
+
+volumes:
+  orthanc_data:
