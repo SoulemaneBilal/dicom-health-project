@@ -82,6 +82,7 @@ def map_metadata_to_imaging_study(
 
     return resource
 
+
 def map_ai_analysis_to_diagnostic_report(
     ai_analysis: dict[str, Any],
     metadata: dict[str, Any],

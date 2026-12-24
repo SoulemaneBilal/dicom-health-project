@@ -101,4 +101,3 @@ async def analyze_dicom_with_medgemma(
         "recommendations": structured.get("recommendations", []),
         "disclaimer": "AI-assisted output — must be validated by a licensed clinician.",
     }
-

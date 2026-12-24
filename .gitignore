@@ -11,4 +11,3 @@ wheels/
 .env
 .pytest_cache/*
 data/*.dcm
-
